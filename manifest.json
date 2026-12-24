@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Happ VPN для браузера",
   "short_name": "Happ VPN",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Включает VPN Happ только в этом браузере: трафик идёт через локальный SOCKS5-прокси Happ (127.0.0.1:10808).",
   "permissions": ["proxy", "storage", "privacy"],
   "background": {

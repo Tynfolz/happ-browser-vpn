@@ -42,7 +42,7 @@ async function setWebRtcProtection(enabled) {
 
 async function setBadge(enabled) {
   try {
-    await chrome.action.setBadgeBackgroundColor({ color: enabled ? "#1f9d6b" : "#4a5568" });
+    await chrome.action.setBadgeBackgroundColor({ color: enabled ? "#1bd96a" : "#3a4a40" });
     await chrome.action.setBadgeText({ text: enabled ? "ON" : "" });
     await chrome.action.setTitle({
       title: enabled ? "Happ VPN: включён в этом браузере" : "Happ VPN: выключен",

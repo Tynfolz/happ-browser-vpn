@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="70" y1="24" x2="450" y2="492" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#16281e"/>
+      <stop offset="0.5" stop-color="#0a120e"/>
+      <stop offset="1" stop-color="#040806"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(132 84) rotate(46) scale(410)">
+      <stop offset="0" stop-color="#1bd96a" stop-opacity="0.36"/>
+      <stop offset="0.55" stop-color="#1bd96a" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#1bd96a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="border" x1="36" y1="26" x2="476" y2="492" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8dffbe" stop-opacity="0.95"/>
+      <stop offset="0.45" stop-color="#1bd96a" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#0a7a42" stop-opacity="0.38"/>
+    </linearGradient>
+    <linearGradient id="h" x1="229" y1="104" x2="229" y2="356" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#bdffd7"/>
+      <stop offset="0.32" stop-color="#48ec8c"/>
+      <stop offset="0.72" stop-color="#1bd96a"/>
+      <stop offset="1" stop-color="#0fa452"/>
+    </linearGradient>
+    <linearGradient id="badge" x1="368" y1="356" x2="424" y2="432" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#76ffae"/>
+      <stop offset="0.5" stop-color="#1bd96a"/>
+      <stop offset="1" stop-color="#00a555"/>
+    </linearGradient>
+    <filter id="blur" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+  </defs>
+
+  <!-- rounded square -->
+  <rect x="10" y="10" width="492" height="492" rx="130" fill="url(#bg)"/>
+  <rect x="10" y="10" width="492" height="492" rx="130" fill="url(#glow)"/>
+  <rect x="20" y="20" width="472" height="472" rx="120" fill="none" stroke="url(#border)" stroke-width="7"/>
+
+  <!-- glow behind H -->
+  <g filter="url(#blur)" opacity="0.6" fill="#1bd96a">
+    <rect x="116" y="106" width="60" height="242" rx="30"/>
+    <rect x="282" y="106" width="60" height="242" rx="30"/>
+    <rect x="144" y="197" width="170" height="60" rx="30"/>
+  </g>
+
+  <!-- H monogram -->
+  <g fill="url(#h)">
+    <rect x="116" y="106" width="60" height="242" rx="30"/>
+    <rect x="282" y="106" width="60" height="242" rx="30"/>
+    <rect x="144" y="197" width="170" height="60" rx="30"/>
+  </g>
+
+  <!-- glossy highlight on top caps -->
+  <g fill="none" stroke="#f2fff7" stroke-opacity="0.55" stroke-width="7" stroke-linecap="round">
+    <path d="M130 127c7-6 25-6 32 0"/>
+    <path d="M296 127c7-6 25-6 32 0"/>
+  </g>
+
+  <!-- bolt badge -->
+  <circle cx="394" cy="394" r="58" fill="#07100b"/>
+  <circle cx="394" cy="394" r="55" fill="none" stroke="#1bd96a" stroke-opacity="0.45" stroke-width="5"/>
+  <circle cx="394" cy="394" r="42" fill="url(#badge)"/>
+  <path d="M405 365 L374 402 H392 L382 429 L416 390 H398 Z" fill="#06110b"/>
+</svg>

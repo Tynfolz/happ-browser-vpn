@@ -47,6 +47,7 @@ function render() {
   els.badge.textContent = enabled ? "ВКЛ" : "ВЫКЛ";
   els.badge.classList.toggle("on", enabled);
   els.badge.classList.toggle("off", !enabled);
+  document.body.classList.toggle("is-on", enabled);
   els.webrtcInfo.textContent = enabled
     ? "Защита WebRTC от утечек: вкл."
     : "Защита WebRTC от утечек: выкл.";
