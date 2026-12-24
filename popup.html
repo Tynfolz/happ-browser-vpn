@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Happ VPN</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <div class="brand">
+        <img class="logo" src="icons/icon48.png" alt="">
+        <div>
+          <h1>Happ VPN</h1>
+          <p class="subtitle">только для этого браузера</p>
+        </div>
+      </div>
+      <span id="stateBadge" class="badge off">ВЫКЛ</span>
+    </header>
+
+    <section class="switch-card">
+      <div class="switch-text">
+        <div class="switch-title">VPN в браузере</div>
+        <div id="switchHint" class="switch-hint">Трафик браузера идёт напрямую</div>
+      </div>
+      <button id="toggle" class="toggle" type="button" role="switch" aria-checked="false" aria-label="VPN в браузере">
+        <span class="toggle-knob"></span>
+      </button>
+    </section>
+
+    <section id="statusCard" class="status-card idle" aria-live="polite">
+      <span id="statusDot" class="dot"></span>
+      <div class="status-body">
+        <div id="statusTitle" class="status-title">VPN выключен</div>
+        <div id="statusDetail" class="status-detail">Браузер работает напрямую, без VPN.</div>
+      </div>
+      <button id="retry" class="retry hidden" type="button" title="Проверить соединение ещё раз" aria-label="Проверить соединение ещё раз">↻</button>
+    </section>
+
+    <section class="meta">
+      <div class="meta-row">
+        <span>Локальный прокси Happ</span>
+        <code id="proxyAddr">127.0.0.1:10808</code>
+      </div>
+      <div class="meta-row">
+        <span>Через прокси</span>
+        <span>SOCKS5 · DNS через Happ</span>
+      </div>
+    </section>
+
+    <details class="help">
+      <summary>Как настроить Happ</summary>
+      <ol>
+        <li>Happ должен быть запущен и подключён к VPN.</li>
+        <li>В Happ откройте <b>Настройки → Per-App Proxy</b> (прокси для приложений).</li>
+        <li>Выберите <b>«Только выбранные»</b> и уберите браузер из списка. Если VPN нужен только браузеру — список можно оставить пустым.</li>
+        <li>Переподключите VPN в Happ, затем включите тумблер здесь.</li>
+      </ol>
+      <p class="help-note">
+        Расширение не запускает Happ и не меняет его настройки. Если браузер остался в списке Per-App Proxy,
+        Happ будет заворачивать его в VPN сам — и выключение тумблера не отключит VPN в браузере.
+      </p>
+    </details>
+
+    <footer class="footer">
+      <span id="version">v1.0.0</span>
+      <span id="webrtcInfo" class="muted">Защита WebRTC от утечек: вкл.</span>
+    </footer>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>
