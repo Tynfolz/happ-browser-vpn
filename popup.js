@@ -11,18 +11,40 @@ const els = {
   proxyAddr: document.getElementById("proxyAddr"),
   version: document.getElementById("version"),
   webrtcInfo: document.getElementById("webrtcInfo"),
+  autoCard: document.getElementById("autoCard"),
+  autoToggle: document.getElementById("autoToggle"),
+  autoHint: document.getElementById("autoHint"),
+  autoCurrent: document.getElementById("autoCurrent"),
+  currentSite: document.getElementById("currentSite"),
+  addCurrent: document.getElementById("addCurrent"),
+  ruleForm: document.getElementById("ruleForm"),
+  ruleInput: document.getElementById("ruleInput"),
+  ruleAction: document.getElementById("ruleAction"),
+  ruleAdd: document.getElementById("ruleAdd"),
+  ruleError: document.getElementById("ruleError"),
+  ruleList: document.getElementById("ruleList"),
+  ruleEmpty: document.getElementById("ruleEmpty"),
 };
 
 const state = {
   enabled: false,
+  manualEnabled: false,
+  autoEnabled: false,
+  rules: [],
+  site: null,
+  decision: { action: "direct", pattern: null, matched: false },
   busy: false,
+  ruleBusy: false,
   checking: false,
   ip: null,
   country: null,
   error: null,
+  ruleError: null,
+  newRuleAction: "vpn",
 };
 
 let checkSeq = 0;
+let syncBusy = false;
 
 function send(message) {
   return new Promise((resolve, reject) => {
@@ -37,36 +59,123 @@ function send(message) {
   });
 }
 
-function render() {
-  const { enabled, busy, checking, ip, country, error } = state;
+function normalizeRule(rule) {
+  return {
+    pattern: String(rule && rule.pattern ? rule.pattern : ""),
+    action: rule && rule.action === "direct" ? "direct" : "vpn",
+  };
+}
 
-  // Переключатель и бейдж
-  els.toggle.classList.toggle("on", enabled);
-  els.toggle.setAttribute("aria-checked", String(enabled));
-  els.toggle.disabled = busy;
-  els.badge.textContent = enabled ? "ВКЛ" : "ВЫКЛ";
-  els.badge.classList.toggle("on", enabled);
-  els.badge.classList.toggle("off", !enabled);
-  document.body.classList.toggle("is-on", enabled);
-  els.webrtcInfo.textContent = enabled
-    ? "Защита WebRTC от утечек: вкл."
-    : "Защита WebRTC от утечек: выкл.";
+function renderRules() {
+  const rules = state.rules || [];
+  els.ruleList.replaceChildren();
+  els.ruleEmpty.classList.toggle("hidden", rules.length > 0);
+
+  for (const rule of rules) {
+    const li = document.createElement("li");
+    li.className = `rule-item ${rule.action}`;
+
+    const dot = document.createElement("span");
+    dot.className = "rule-dot";
+
+    const code = document.createElement("code");
+    code.className = "rule-pattern";
+    code.textContent = rule.pattern;
+    code.title = rule.pattern;
+
+    const tag = document.createElement("button");
+    tag.type = "button";
+    tag.className = `rule-tag ${rule.action}`;
+    tag.dataset.role = "toggle";
+    tag.dataset.pattern = rule.pattern;
+    tag.textContent = rule.action === "vpn" ? "VPN" : "Напрямую";
+    tag.title = rule.action === "vpn" ? "Переключить на «Напрямую»" : "Переключить на «VPN»";
+    tag.setAttribute("aria-label", `${rule.pattern}: переключить действие правила`);
+
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "rule-del";
+    del.dataset.role = "remove";
+    del.dataset.pattern = rule.pattern;
+    del.textContent = "×";
+    del.title = "Удалить правило";
+    del.setAttribute("aria-label", `Удалить правило ${rule.pattern}`);
+
+    li.append(dot, code, tag, del);
+    els.ruleList.append(li);
+  }
+}
+
+function renderAuto() {
+  const { autoEnabled, site, decision, busy, ruleBusy } = state;
+
+  els.autoCard.classList.toggle("active", autoEnabled);
+  els.autoToggle.classList.toggle("on", autoEnabled);
+  els.autoToggle.setAttribute("aria-checked", String(autoEnabled));
+  els.autoToggle.disabled = busy;
+  els.autoToggle.title = autoEnabled ? "Выключить авто по сайтам" : "Включить авто по сайтам";
 
   if (busy) {
-    els.switchHint.textContent = "Применяем настройки…";
-  } else if (enabled) {
-    els.switchHint.textContent = "Трафик браузера идёт через Happ VPN";
+    els.autoHint.textContent = "Применяем настройки…";
+  } else if (!autoEnabled) {
+    els.autoHint.textContent = "Включите, чтобы VPN переключался по сайтам";
+  } else if (!site) {
+    els.autoHint.textContent = "Откройте сайт — VPN переключится по правилам";
   } else {
-    els.switchHint.textContent = "Трафик браузера идёт напрямую";
+    const target = decision.action === "vpn" ? "VPN включён" : "напрямую";
+    let reason = "";
+    if (!decision.matched) {
+      reason = "правила нет";
+    } else if (decision.pattern === "*") {
+      reason = "все сайты";
+    } else if (decision.pattern !== site) {
+      reason = decision.pattern;
+    }
+    els.autoHint.textContent = `${site} → ${target}${reason ? ` (${reason})` : ""}`;
   }
 
-  // Статусная карточка
+  els.autoCurrent.classList.toggle("hidden", !site);
+  if (site) {
+    els.currentSite.textContent = site;
+    els.currentSite.title = site;
+    const siteRule = site.replace(/^www\./, "");
+    const hasExactRule = (state.rules || []).some((rule) => rule.pattern === site || rule.pattern === siteRule);
+    els.addCurrent.classList.toggle("hidden", hasExactRule);
+    els.addCurrent.disabled = ruleBusy || busy;
+  } else {
+    els.currentSite.textContent = "—";
+    els.currentSite.removeAttribute("title");
+    els.addCurrent.classList.remove("hidden");
+  }
+
+  els.ruleAction.value = state.newRuleAction;
+  els.ruleAction.disabled = ruleBusy || busy;
+  els.ruleInput.disabled = ruleBusy || busy;
+  els.ruleAdd.disabled = ruleBusy || busy;
+
+  if (state.ruleError) {
+    els.ruleError.textContent = state.ruleError;
+    els.ruleError.classList.remove("hidden");
+  } else {
+    els.ruleError.textContent = "";
+    els.ruleError.classList.add("hidden");
+  }
+
+  renderRules();
+}
+
+function renderStatus() {
+  const { enabled, busy, checking, ip, country, error } = state;
+
   els.statusCard.classList.remove("idle", "checking", "ok", "error");
 
   if (!enabled) {
     els.statusCard.classList.add("idle");
     els.statusTitle.textContent = "VPN выключен";
-    els.statusDetail.textContent = "Браузер работает напрямую, без VPN.";
+    els.statusDetail.textContent =
+      state.autoEnabled && state.site
+        ? `Сайт ${state.site} идёт напрямую, без VPN.`
+        : "Браузер работает напрямую, без VPN.";
     els.retry.classList.add("hidden");
     els.retry.disabled = false;
     return;
@@ -85,7 +194,7 @@ function render() {
     els.statusCard.classList.add("error");
     els.statusTitle.textContent = "Happ не отвечает";
     els.statusDetail.textContent =
-      "Проверьте, что Happ запущен и VPN подключён. Если нет — выключите тумблер, иначе браузер останется без интернета.";
+      "Happ не запущен или VPN отключён. Выключите тумблер, если интернета нет.";
     els.retry.classList.remove("hidden");
     els.retry.disabled = false;
     return;
@@ -106,6 +215,107 @@ function render() {
   els.statusDetail.textContent = "Нажмите ↻, чтобы проверить соединение.";
   els.retry.classList.remove("hidden");
   els.retry.disabled = false;
+}
+
+function render() {
+  const { enabled, busy, autoEnabled, site } = state;
+
+  // Переключатель и бейдж
+  els.toggle.classList.toggle("on", enabled);
+  els.toggle.setAttribute("aria-checked", String(enabled));
+  els.toggle.disabled = busy;
+  els.badge.textContent = autoEnabled ? "АВТО" : enabled ? "ВКЛ" : "ВЫКЛ";
+  els.badge.classList.toggle("on", enabled);
+  els.badge.classList.toggle("off", !enabled);
+  document.body.classList.toggle("is-on", enabled);
+  els.webrtcInfo.textContent = enabled
+    ? "Защита WebRTC от утечек: вкл."
+    : "Защита WebRTC от утечек: выкл.";
+
+  if (busy) {
+    els.switchHint.textContent = "Применяем настройки…";
+  } else if (autoEnabled) {
+    if (!site) {
+      els.switchHint.textContent = "Авто: откройте сайт для переключения";
+    } else {
+      els.switchHint.textContent = `Авто: ${site} → ${enabled ? "VPN включён" : "напрямую"}`;
+    }
+  } else if (enabled) {
+    els.switchHint.textContent = "Трафик браузера идёт через Happ VPN";
+  } else {
+    els.switchHint.textContent = "Трафик браузера идёт напрямую";
+  }
+
+  renderAuto();
+  renderStatus();
+}
+
+function applyResponse(response) {
+  if (!response || !response.ok) {
+    throw new Error((response && response.error) || "Не удалось получить состояние");
+  }
+
+  const wasEnabled = state.enabled;
+  const prevSite = state.site;
+
+  state.enabled = Boolean(response.enabled);
+  state.manualEnabled = Boolean(response.manualEnabled);
+  state.autoEnabled = Boolean(response.autoEnabled);
+  state.rules = Array.isArray(response.autoRules) ? response.autoRules.map(normalizeRule) : [];
+  state.site = response.site || null;
+  state.decision = response.decision || { action: "direct", pattern: null, matched: false };
+
+  if (els.proxyAddr && response.host && response.port) {
+    els.proxyAddr.textContent = `${response.host}:${response.port}`;
+  }
+
+  if (!wasEnabled && state.enabled) {
+    state.checking = true;
+    state.ip = null;
+    state.country = null;
+    state.error = null;
+    render();
+    runCheck();
+    return;
+  }
+
+  if (wasEnabled && !state.enabled) {
+    checkSeq += 1;
+    state.checking = false;
+    state.ip = null;
+    state.country = null;
+    state.error = null;
+    render();
+    return;
+  }
+
+  // Остались включёнными, но перешли на другой VPN-сайт — если была ошибка, пробуем ещё раз.
+  if (state.enabled && prevSite !== state.site && state.error) {
+    state.error = null;
+    state.checking = true;
+    state.ip = null;
+    state.country = null;
+    render();
+    runCheck();
+    return;
+  }
+
+  render();
+}
+
+async function syncFromBackground() {
+  if (state.busy || state.ruleBusy || syncBusy) {
+    return;
+  }
+  syncBusy = true;
+  try {
+    const response = await send({ type: "getState" });
+    applyResponse(response);
+  } catch (_err) {
+    // Попап мог закрыться — не страшно.
+  } finally {
+    syncBusy = false;
+  }
 }
 
 async function fetchJson(url, timeoutMs) {
@@ -189,7 +399,6 @@ async function onToggle() {
   }
 
   const next = !state.enabled;
-  const seq = ++checkSeq;
 
   state.busy = true;
   state.ip = null;
@@ -203,7 +412,7 @@ async function onToggle() {
     if (!response || !response.ok) {
       throw new Error((response && response.error) || "Не удалось применить настройки прокси");
     }
-    state.enabled = next;
+    applyResponse(response);
   } catch (err) {
     state.enabled = !next;
     state.error = String((err && err.message) || err);
@@ -212,15 +421,92 @@ async function onToggle() {
     state.busy = false;
   }
 
-  if (seq !== checkSeq) {
-    render();
+  render();
+}
+
+async function onAutoToggle() {
+  if (state.busy) {
     return;
   }
 
+  state.busy = true;
+  state.ruleError = null;
   render();
 
-  if (state.enabled) {
-    runCheck();
+  try {
+    const response = await send({ type: "setAutoEnabled", enabled: !state.autoEnabled });
+    if (!response || !response.ok) {
+      throw new Error((response && response.error) || "Не удалось переключить авто-режим");
+    }
+    applyResponse(response);
+  } catch (err) {
+    state.error = String((err && err.message) || err);
+  } finally {
+    state.busy = false;
+  }
+
+  render();
+}
+
+function clearRuleError() {
+  if (!state.ruleError) {
+    return;
+  }
+  state.ruleError = null;
+  els.ruleError.textContent = "";
+  els.ruleError.classList.add("hidden");
+}
+
+async function addRule(pattern, action, { clearInput = false } = {}) {
+  if (state.ruleBusy) {
+    return;
+  }
+
+  state.ruleBusy = true;
+  state.ruleError = null;
+  render();
+
+  try {
+    const response = await send({ type: "addRule", pattern, action });
+    if (!response || !response.ok) {
+      throw new Error((response && response.error) || "Не удалось добавить правило");
+    }
+    if (clearInput) {
+      els.ruleInput.value = "";
+    }
+    applyResponse(response);
+  } catch (err) {
+    state.ruleError = String((err && err.message) || err);
+  } finally {
+    state.ruleBusy = false;
+    render();
+    if (clearInput && !state.ruleError) {
+      els.ruleInput.focus();
+      els.ruleList.scrollTop = els.ruleList.scrollHeight;
+    }
+  }
+}
+
+async function removeRule(pattern) {
+  if (state.ruleBusy) {
+    return;
+  }
+
+  state.ruleBusy = true;
+  state.ruleError = null;
+  render();
+
+  try {
+    const response = await send({ type: "removeRule", pattern });
+    if (!response || !response.ok) {
+      throw new Error((response && response.error) || "Не удалось удалить правило");
+    }
+    applyResponse(response);
+  } catch (err) {
+    state.ruleError = String((err && err.message) || err);
+  } finally {
+    state.ruleBusy = false;
+    render();
   }
 }
 
@@ -234,31 +520,63 @@ async function init() {
     // не критично
   }
 
-  try {
-    const response = await send({ type: "getState" });
-    if (!response || !response.ok) {
-      throw new Error((response && response.error) || "Не удалось получить состояние");
-    }
-    state.enabled = Boolean(response.enabled);
-    if (els.proxyAddr && response.host && response.port) {
-      els.proxyAddr.textContent = `${response.host}:${response.port}`;
-    }
-  } catch (err) {
-    state.error = String((err && err.message) || err);
-  }
-
-  state.checking = state.enabled;
   render();
 
-  if (state.enabled) {
-    runCheck();
+  try {
+    const response = await send({ type: "getState" });
+    applyResponse(response);
+  } catch (err) {
+    state.error = String((err && err.message) || err);
+    render();
   }
 }
 
 els.toggle.addEventListener("click", onToggle);
+els.autoToggle.addEventListener("click", onAutoToggle);
 els.retry.addEventListener("click", () => {
   if (state.enabled && !state.checking && !state.busy) {
     runCheck();
+  }
+});
+els.ruleInput.addEventListener("input", clearRuleError);
+els.ruleAction.addEventListener("change", () => {
+  state.newRuleAction = els.ruleAction.value === "direct" ? "direct" : "vpn";
+  clearRuleError();
+});
+els.ruleForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (state.ruleBusy || state.busy) {
+    return;
+  }
+  addRule(els.ruleInput.value, state.newRuleAction, { clearInput: true });
+});
+els.addCurrent.addEventListener("click", () => {
+  if (!state.site || state.ruleBusy || state.busy) {
+    return;
+  }
+  addRule(state.site, state.newRuleAction);
+});
+els.ruleList.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-role]");
+  if (!button || state.ruleBusy || state.busy) {
+    return;
+  }
+  const pattern = button.dataset.pattern;
+  if (button.dataset.role === "remove") {
+    removeRule(pattern);
+    return;
+  }
+  if (button.dataset.role === "toggle") {
+    const rule = state.rules.find((item) => item.pattern === pattern);
+    if (rule) {
+      addRule(pattern, rule.action === "vpn" ? "direct" : "vpn");
+    }
+  }
+});
+
+chrome.runtime.onMessage.addListener((message) => {
+  if (message && message.type === "stateChanged") {
+    syncFromBackground();
   }
 });
 
