@@ -418,38 +418,47 @@ function scheduleRefresh(delay = 25) {
   }, delay);
 }
 
-async function checkIpViaContentScript() {
-  const tab = await getActiveTab();
-  if (!tab || tab.id == null) {
-    return { ok: false, error: "not-web" };
-  }
-  if (!siteFromTab(tab)) {
-    return { ok: false, error: "not-web" };
-  }
-
-  const request = () => browser.tabs.sendMessage(tab.id, { type: "checkIp" }, { frameId: 0 });
-  let result = null;
+async function fetchJson(url, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    result = await request();
-  } catch (_err) {
-    // Страница могла быть открыта до установки/обновления расширения — внедряем скрипт вручную.
-    try {
-      await browser.tabs.executeScript(tab.id, { file: "ip-check.js" });
-      result = await request();
-    } catch (_err2) {
-      result = null;
+    const response = await fetch(url, { cache: "no-store", signal: controller.signal });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
     }
+    return await response.json();
+  } finally {
+    clearTimeout(timer);
   }
+}
 
-  if (result && result.ip) {
-    return {
-      ok: true,
-      ip: result.ip,
-      country: result.country || "",
-      proxied: result.proxied !== false,
-    };
+// Проверка IP выполняется из фоновой страницы расширения. Запрос к сервису
+// проверки проходит через browser.proxy.onRequest по тому же маршруту, что и
+// трафик активного сайта (VPN или напрямую), и не зависит от CSP сайта.
+async function checkIpDirect() {
+  const requests = [
+    (async () => {
+      const data = await fetchJson(`https://ipwho.is/?lang=ru&t=${Date.now()}`, 6000);
+      if (!data || data.success === false || !data.ip) {
+        throw new Error("ipwho.is: нет данных");
+      }
+      return { ip: data.ip, country: data.country || "" };
+    })(),
+    (async () => {
+      const data = await fetchJson(`https://api.ipify.org?format=json&t=${Date.now()}`, 6000);
+      if (!data || !data.ip) {
+        throw new Error("ipify: нет данных");
+      }
+      return { ip: data.ip, country: "" };
+    })(),
+  ];
+
+  try {
+    const result = await Promise.any(requests);
+    return { ok: true, ip: result.ip, country: result.country || "", proxied: true };
+  } catch (_err) {
+    return { ok: false, error: "no-response" };
   }
-  return { ok: false, error: "no-response" };
 }
 
 function buildResponse(state, extra) {
@@ -481,7 +490,7 @@ async function handleMessage(message) {
   }
 
   if (message.type === "checkIp") {
-    return checkIpViaContentScript();
+    return checkIpDirect();
   }
 
   if (message.type === "setEnabled") {

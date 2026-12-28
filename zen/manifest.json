@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "Happ VPN для браузера (Zen / Firefox)",
   "short_name": "Happ VPN",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Включает VPN Happ только в этом браузере и автоматически переключает его по сайтам через локальный SOCKS5-прокси Happ (127.0.0.1:10808).",
   "icons": {
     "16": "icons/icon16.png",
@@ -15,13 +15,6 @@
     "scripts": ["background.js"],
     "persistent": true
   },
-  "content_scripts": [
-    {
-      "matches": ["http://*/*", "https://*/*"],
-      "js": ["ip-check.js"],
-      "run_at": "document_start"
-    }
-  ],
   "browser_action": {
     "default_title": "Happ VPN для браузера",
     "default_popup": "popup.html",

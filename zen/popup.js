@@ -38,7 +38,6 @@ const state = {
   checking: false,
   ip: null,
   country: null,
-  ipDirect: false,
   error: null,
   ruleError: null,
   newRuleAction: "vpn",
@@ -193,19 +192,6 @@ function renderStatus() {
     return;
   }
 
-  if (ip && state.ipDirect) {
-    // Сайт запретил запросы к сервису проверки IP (CSP), поэтому IP проверен
-    // запасным способом и не через VPN — не выдаём его за подтверждение VPN.
-    els.statusCard.classList.add("ok");
-    els.statusTitle.textContent = "VPN включён";
-    els.statusDetail.textContent = country
-      ? `IP: ${ip} · ${country} — проверено напрямую (сайт ограничил проверку)`
-      : `IP: ${ip} — проверено напрямую (сайт ограничил проверку)`;
-    els.retry.classList.remove("hidden");
-    els.retry.disabled = false;
-    return;
-  }
-
   if (ip) {
     els.statusCard.classList.add("ok");
     els.statusTitle.textContent = "VPN работает";
@@ -336,11 +322,7 @@ async function checkConnection() {
       return {
         ip: response.ip,
         country: response.country || "",
-        proxied: response.proxied !== false,
       };
-    }
-    if (response && response.error === "not-web") {
-      return { skipped: true };
     }
     return null;
   } catch (_err) {
@@ -376,18 +358,10 @@ async function runCheck() {
   }
 
   state.checking = false;
-  if (result && result.skipped) {
-    // На служебных страницах (about:, brave:// и т.п.) проверка IP недоступна.
-    state.ip = null;
-    state.country = null;
-    state.ipDirect = false;
-    state.error = null;
-  } else if (result) {
+  if (result) {
     state.ip = result.ip;
     state.country = result.country;
-    state.ipDirect = result.proxied === false;
   } else {
-    state.ipDirect = false;
     state.error = "no-response";
   }
   render();
