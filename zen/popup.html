@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Happ VPN</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <div class="brand">
+        <img class="logo" src="icons/icon48.png" alt="">
+        <div>
+          <h1>Happ VPN</h1>
+          <p class="subtitle">только для этого браузера</p>
+        </div>
+      </div>
+      <span id="stateBadge" class="badge off">ВЫКЛ</span>
+    </header>
+
+    <section class="switch-card">
+      <div class="switch-text">
+        <div class="switch-title">VPN в браузере</div>
+        <div id="switchHint" class="switch-hint">Трафик браузера идёт напрямую</div>
+      </div>
+      <button id="toggle" class="toggle" type="button" role="switch" aria-checked="false" aria-label="VPN в браузере">
+        <span class="toggle-knob"></span>
+      </button>
+    </section>
+
+    <section id="statusCard" class="status-card idle" aria-live="polite">
+      <span id="statusDot" class="dot"></span>
+      <div class="status-body">
+        <div id="statusTitle" class="status-title">VPN выключен</div>
+        <div id="statusDetail" class="status-detail">Браузер работает напрямую, без VPN.</div>
+      </div>
+      <button id="retry" class="retry hidden" type="button" title="Проверить соединение ещё раз" aria-label="Проверить соединение ещё раз">↻</button>
+    </section>
+
+    <section id="autoCard" class="auto-card">
+      <div class="auto-head">
+        <div class="auto-head-text">
+          <div class="auto-title">Авто по сайтам</div>
+          <div id="autoHint" class="auto-hint">Включите, чтобы VPN переключался по сайтам</div>
+        </div>
+        <button id="autoToggle" class="toggle small" type="button" role="switch" aria-checked="false" aria-label="Авто по сайтам">
+          <span class="toggle-knob"></span>
+        </button>
+      </div>
+
+      <div id="autoCurrent" class="auto-current hidden">
+        <span class="auto-current-label">Сейчас: <code id="currentSite">—</code></span>
+        <button id="addCurrent" class="mini-btn" type="button" title="Добавить текущий сайт в правила">+ В список</button>
+      </div>
+
+      <form id="ruleForm" class="rule-form" autocomplete="off" novalidate>
+        <input id="ruleInput" class="rule-input" type="text" placeholder="example.com или *" spellcheck="false" autocapitalize="off" maxlength="240" aria-label="Домен для правила">
+        <select id="ruleAction" class="rule-select" aria-label="Действие для сайта">
+          <option value="vpn">VPN</option>
+          <option value="direct">Напрямую</option>
+        </select>
+        <button id="ruleAdd" class="rule-add" type="submit" title="Добавить правило" aria-label="Добавить правило">+</button>
+      </form>
+      <div id="ruleError" class="rule-error hidden" role="alert"></div>
+
+      <ul id="ruleList" class="rule-list"></ul>
+      <div id="ruleEmpty" class="rule-empty">Пока нет правил. Добавьте сайт, где нужен VPN.</div>
+    </section>
+
+    <section class="meta" title="Локальный SOCKS5-прокси Happ, DNS-запросы тоже идут через него">
+      <div class="meta-row">
+        <span>Прокси Happ · SOCKS5</span>
+        <code id="proxyAddr">127.0.0.1:10808</code>
+      </div>
+    </section>
+
+    <details class="help">
+      <summary>Как настроить Happ</summary>
+      <ol>
+        <li>Happ должен быть запущен и подключён к VPN.</li>
+        <li>В Happ откройте <b>Настройки → Per-App Proxy</b> (прокси для приложений).</li>
+        <li>Выберите <b>«Только выбранные»</b> и уберите браузер из списка. Если VPN нужен только браузеру — список можно оставить пустым.</li>
+        <li>Переподключите VPN в Happ, затем включите тумблер здесь.</li>
+      </ol>
+      <p class="help-note">
+        <b>Авто по сайтам:</b> <code>example.com</code> — сайт и поддомены, <code>*.example.com</code> — только поддомены,
+        <code>*</code> — все сайты (удобно для режима «VPN везде, кроме…»). На сайтах без правила VPN выключен.
+        Если включён авто-режим, ручной тумблер сверху переключает VPN вручную и выключает авто.
+      </p>
+      <p class="help-note">
+        Расширение не запускает Happ и не меняет его настройки. Если браузер остался в списке Per-App Proxy,
+        Happ будет заворачивать его в VPN сам — и выключение тумблера не отключит VPN в браузере.
+      </p>
+    </details>
+
+    <footer class="footer">
+      <span id="version">v1.0.0</span>
+      <span id="webrtcInfo" class="muted">Защита WebRTC от утечек: вкл.</span>
+    </footer>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>
